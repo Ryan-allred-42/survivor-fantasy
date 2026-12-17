@@ -1,15 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { FULL_SEASON_MULTIPLIERS } from "@/lib/utils";
+import { multiplierForPlacement } from "@/lib/utils";
 
-const SCORING_DETAIL = [
-  "Allocate up to your point budget each week across any active players.",
-  "When a player is voted out, your points on ALL SURVIVING players are multiplied by that week's boot-order multiplier.",
-  "Points on the eliminated player do NOT score — only players still in the game earn you points.",
-  "24th place = 1×. The multiplier grows as fewer players remain. 3rd = 50×, 2nd = 75×, winner = 100×.",
-  "Correct tribal guesses give +5 pts next week — the right read still pays off.",
-];
+const ordinal = (n) => {
+  const s = ["th", "st", "nd", "rd"];
+  const v = n % 100;
+  return n + (s[(v - 20) % 10] || s[v] || s[0]);
+};
 
 const GENERAL_RULES = [
   { icon: "📊", title: "Weekly Budget", desc: "You start each week with 10 points to allocate across any active players. You can put all 10 on one player or spread them any way you like." },
@@ -18,8 +16,16 @@ const GENERAL_RULES = [
   { icon: "⏰", title: "Lock Time", desc: "Picks lock every Wednesday at 8 PM Eastern before the episode airs. Late submissions are not accepted." },
 ];
 
-export default function LeagueRulesCard({ joinCode }) {
+export default function LeagueRulesCard({ joinCode, playerCount = 24 }) {
   const [isOpen, setIsOpen] = useState(false);
+
+  const scoringDetail = [
+    "Allocate up to your point budget each week across any active players.",
+    "When a player is voted out, your points on ALL SURVIVING players are multiplied by that week's boot-order multiplier.",
+    "Points on the eliminated player do NOT score — only players still in the game earn you points.",
+    `${ordinal(playerCount)} place = ${multiplierForPlacement(1, playerCount)}×. The multiplier grows as fewer players remain. 3rd = 50×, 2nd = 75×, winner = 100×.`,
+    "Correct tribal guesses give +5 pts next week — the right read still pays off.",
+  ];
 
   return (
     <div
@@ -77,7 +83,7 @@ export default function LeagueRulesCard({ joinCode }) {
               Each vote-off, your points on surviving players earn you score. Multiplier grows steeply in the final five.
             </p>
             <ul className="space-y-2">
-              {SCORING_DETAIL.map((rule, i) => (
+              {scoringDetail.map((rule, i) => (
                 <li key={i} className="flex items-start gap-2.5">
                   <span className="w-1.5 h-1.5 rounded-full bg-primary/50 mt-1.5 shrink-0" />
                   <span className="text-xs text-muted-foreground leading-relaxed">{rule}</span>
@@ -106,19 +112,15 @@ export default function LeagueRulesCard({ joinCode }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {Array.from({ length: 12 }, (_, row) => {
+                  {Array.from({ length: Math.ceil(playerCount / 2) }, (_, row) => {
+                    const rows = Math.ceil(playerCount / 2);
                     const leftPlace  = row + 1;
-                    const rightPlace = row + 1 + 12;
-                    const leftDbPlacement  = 25 - leftPlace;
-                    const rightDbPlacement = 25 - rightPlace;
-                    const leftMult  = FULL_SEASON_MULTIPLIERS[leftDbPlacement]  ?? 0;
-                    const rightMult = FULL_SEASON_MULTIPLIERS[rightDbPlacement] ?? 0;
+                    const rightPlace = row + 1 + rows;
+                    const leftMult  = multiplierForPlacement(playerCount + 1 - leftPlace, playerCount);
+                    const rightMult = rightPlace <= playerCount
+                      ? multiplierForPlacement(playerCount + 1 - rightPlace, playerCount)
+                      : null;
                     const isTopFiveL = leftPlace  <= 5;
-                    const ordinal = (n) => {
-                      const s = ["th","st","nd","rd"];
-                      const v = n % 100;
-                      return n + (s[(v-20)%10] || s[v] || s[0]);
-                    };
                     return (
                       <tr key={row} className="border-b border-border/20 last:border-0">
                         <td className={`px-3 py-1.5 font-medium ${isTopFiveL ? "text-primary/80" : "text-muted-foreground"}`}>
@@ -128,10 +130,10 @@ export default function LeagueRulesCard({ joinCode }) {
                           {leftMult === 0 ? "—" : `${leftMult}×`}
                         </td>
                         <td className="px-3 py-1.5 text-muted-foreground">
-                          {ordinal(rightPlace)}
+                          {rightMult == null ? "" : ordinal(rightPlace)}
                         </td>
                         <td className="px-3 py-1.5 text-right font-bold tabular-nums text-foreground">
-                          {rightMult === 0 ? "—" : `${rightMult}×`}
+                          {rightMult == null ? "" : rightMult === 0 ? "—" : `${rightMult}×`}
                         </td>
                       </tr>
                     );
