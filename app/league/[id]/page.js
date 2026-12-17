@@ -2,7 +2,7 @@ import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
-import { isEpisodeLocked, FULL_SEASON_MULTIPLIERS } from "@/lib/utils";
+import { isEpisodeLocked, multiplierForPlacement } from "@/lib/utils";
 import EpisodeCountdown from "@/components/league/EpisodeCountdown";
 import WeeklyAllocationsTable from "@/components/picks/WeeklyAllocationsTable";
 import LeagueRulesCard from "@/components/league/LeagueRulesCard";
@@ -217,9 +217,14 @@ export default async function LeaguePage({ params }) {
   const eliminatedCount = totalPlayerCount - activePlayers.length;
   const remainingMultipliers = [];
   for (let p = eliminatedCount + 1; p <= totalPlayerCount; p++) {
-    remainingMultipliers.push(FULL_SEASON_MULTIPLIERS[p] ?? p);
+    remainingMultipliers.push(multiplierForPlacement(p, totalPlayerCount));
   }
   remainingMultipliers.sort((a, b) => b - a); // highest first
+
+  // Multiplier table for this season's cast size, indexed by DB placement
+  const seasonMultipliers = Array.from({ length: totalPlayerCount + 1 }, (_, p) =>
+    multiplierForPlacement(p, totalPlayerCount)
+  );
 
   // Fetch all members' allocations for the current episode to compute max potential
   let memberAllocationsMap = {}; // { userId: [{ playerId, points }] }
@@ -342,7 +347,7 @@ export default async function LeaguePage({ params }) {
         </div>
 
         {/* ── Rules card ───────────────────────────────────── */}
-        <LeagueRulesCard joinCode={league.join_code} />
+        <LeagueRulesCard joinCode={league.join_code} playerCount={totalPlayerCount} />
 
         {/* ── Main grid: picks + sidebar ───────────────────── */}
         <div className="grid grid-cols-1 xl:grid-cols-9 gap-5">
@@ -406,7 +411,7 @@ export default async function LeaguePage({ params }) {
               allMembersPicksMap={allMembersPicksMap}
               players={sortedPlayers}
               showMaxPotential={seasonStarted}
-              multipliers={FULL_SEASON_MULTIPLIERS}
+              multipliers={seasonMultipliers}
               allTimeAllocsMap={allTimeAllocsMap}
               remainingMultipliers={remainingMultipliers}
               memberPickStatusMap={memberPickStatusMap}
